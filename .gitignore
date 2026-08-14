@@ -1,0 +1,34 @@
+# macOS
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+credentials-velero
+
+# Generated output
+artifacts/
+reports/
+tmp/
+*.log
+*.tar
+*.tar.gz
+
+# Kubernetes and local clusters
+.kube/
+kubeconfig*
+.kind/
+
+# Backup data and tool caches
+backups/
+.cache/
