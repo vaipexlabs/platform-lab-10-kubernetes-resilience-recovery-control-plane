@@ -16,6 +16,7 @@ reliability, and cloud-native communities.
 [Why This Project Exists](#why-this-project-exists) ·
 [How It Works](#how-it-works) ·
 [Control Architecture](#control-architecture) ·
+[Prerequisites](#prerequisites) ·
 [Design Principles](#design-principles) ·
 [Delivery Roadmap](#delivery-roadmap) ·
 [Contributing](#contributing)
@@ -67,6 +68,40 @@ The intended operating model is:
 | Recovery automation | Execute backup, disruption, restoration, and validation workflows |
 | Evidence contract | Compare actual recovery results with declared RTO and RPO objectives |
 
+## Prerequisites
+
+The local environment is deliberately versioned so recovery behavior can be
+reproduced instead of depending on an unknown cluster configuration.
+
+Install the required commands on macOS:
+
+```bash
+brew install kind kubectl jq
+```
+
+Docker Desktop must also be installed and running. This project currently pins:
+
+| Dependency | Version |
+| --- | --- |
+| kind | `v0.32.0` |
+| Kubernetes node | `v1.36.1` |
+| kind node image | Digest-qualified in `versions.env` |
+
+Validate repository structure without creating a cluster:
+
+```bash
+./scripts/validate-repository.sh
+```
+
+Validate the complete local workstation before a deployment milestone:
+
+```bash
+./scripts/preflight.sh
+```
+
+All project pins and shared environment names live in `versions.env`. The kind
+topology is declared in `kind/cluster.yaml`.
+
 ## Design Principles
 
 - Recovery objectives are explicit, version-controlled, and owned.
@@ -103,7 +138,7 @@ The intended operating model is:
 
 - [x] Define the problem, users, recovery model, boundaries, and control architecture.
 - [x] Establish the repository license and ignore policy.
-- [ ] Add version-pinned prerequisites and repository validation.
+- [x] Add version-pinned prerequisites and repository validation.
 - [ ] Create the local kind recovery environment.
 - [ ] Deploy MinIO as the backup repository.
 - [ ] Install and configure Velero.
