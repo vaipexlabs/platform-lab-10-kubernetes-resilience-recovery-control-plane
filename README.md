@@ -18,6 +18,7 @@ reliability, and cloud-native communities.
 [Control Architecture](#control-architecture) ·
 [Prerequisites](#prerequisites) ·
 [Local Recovery Environment](#local-recovery-environment) ·
+[Backup Repository](#backup-repository) ·
 [Design Principles](#design-principles) ·
 [Delivery Roadmap](#delivery-roadmap) ·
 [Contributing](#contributing)
@@ -127,6 +128,32 @@ Delete only this project's local cluster when finished:
 ./scripts/delete-cluster.sh
 ```
 
+## Backup Repository
+
+MinIO provides the lab's local S3-compatible backup repository. Credentials
+remain in an ignored local file and become a Kubernetes Secret during install:
+
+```bash
+cp .env.example .env
+# Replace MINIO_ROOT_PASSWORD in .env with a local value of at least 12 characters.
+./scripts/install-minio.sh
+```
+
+The installer deploys a restricted non-root StatefulSet, waits for MinIO to
+become healthy, creates the `velero` bucket, and enables bucket versioning.
+Inspect the resulting storage, workload, service, and initialization evidence:
+
+```bash
+./scripts/minio-status.sh
+```
+
+To use the MinIO web console, run the following command and open
+<http://localhost:19001>. Sign in with the credentials from `.env`.
+
+```bash
+./scripts/forward-minio-console.sh
+```
+
 ## Design Principles
 
 - Recovery objectives are explicit, version-controlled, and owned.
@@ -165,7 +192,7 @@ Delete only this project's local cluster when finished:
 - [x] Establish the repository license and ignore policy.
 - [x] Add version-pinned prerequisites and repository validation.
 - [x] Create the local kind recovery environment.
-- [ ] Deploy MinIO as the backup repository.
+- [x] Deploy MinIO as the backup repository.
 - [ ] Install and configure Velero.
 - [ ] Add a stateful reference workload and deterministic business data.
 - [ ] Define service-tier, ownership, RTO, and RPO metadata.

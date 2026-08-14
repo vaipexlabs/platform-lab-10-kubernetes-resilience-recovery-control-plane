@@ -23,7 +23,7 @@ fi
 echo "3/4 Parse repository YAML"
 ruby -e '
   require "yaml"
-  files = Dir[".github/workflows/*.{yaml,yml}", "kind/*.{yaml,yml}"].sort
+  files = Dir[".github/workflows/*.{yaml,yml}", "kind/*.{yaml,yml}", "kubernetes/**/*.{yaml,yml}"].sort
   abort("No YAML files found.") if files.empty?
   files.each do |file|
     YAML.load_stream(File.read(file))
@@ -42,6 +42,14 @@ if [[ ! "${KIND_NODE_IMAGE##*@sha256:}" =~ ^[0-9a-f]{64}$ ]]; then
 fi
 if ! grep -F "name: ${CLUSTER_NAME}" "${REPOSITORY_ROOT}/kind/cluster.yaml" >/dev/null; then
   echo "kind/cluster.yaml does not match CLUSTER_NAME." >&2
+  exit 1
+fi
+if ! grep -R -F "${MINIO_IMAGE}" "${REPOSITORY_ROOT}/kubernetes/minio" >/dev/null; then
+  echo "MinIO workload does not use the pinned MINIO_IMAGE." >&2
+  exit 1
+fi
+if ! grep -R -F "${MINIO_CLIENT_IMAGE}" "${REPOSITORY_ROOT}/kubernetes/minio" >/dev/null; then
+  echo "MinIO bucket job does not use the pinned MINIO_CLIENT_IMAGE." >&2
   exit 1
 fi
 
