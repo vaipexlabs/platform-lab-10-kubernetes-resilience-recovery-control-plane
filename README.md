@@ -17,6 +17,7 @@ reliability, and cloud-native communities.
 [How It Works](#how-it-works) ·
 [Control Architecture](#control-architecture) ·
 [Prerequisites](#prerequisites) ·
+[Local Recovery Environment](#local-recovery-environment) ·
 [Design Principles](#design-principles) ·
 [Delivery Roadmap](#delivery-roadmap) ·
 [Contributing](#contributing)
@@ -102,6 +103,30 @@ Validate the complete local workstation before a deployment milestone:
 All project pins and shared environment names live in `versions.env`. The kind
 topology is declared in `kind/cluster.yaml`.
 
+## Local Recovery Environment
+
+Create the version-pinned kind cluster and wait for its node to become Ready:
+
+```bash
+./scripts/create-cluster.sh
+```
+
+The command is idempotent: if the named cluster already exists, it preserves
+the cluster and reports its current state. Inspect it again at any time:
+
+```bash
+./scripts/cluster-status.sh
+```
+
+Expected evidence includes the `kind-vaipex-resilience-recovery` context, a
+Ready control-plane node, and the `vaipex.io/recovery-lab=true` node label.
+
+Delete only this project's local cluster when finished:
+
+```bash
+./scripts/delete-cluster.sh
+```
+
 ## Design Principles
 
 - Recovery objectives are explicit, version-controlled, and owned.
@@ -139,7 +164,7 @@ topology is declared in `kind/cluster.yaml`.
 - [x] Define the problem, users, recovery model, boundaries, and control architecture.
 - [x] Establish the repository license and ignore policy.
 - [x] Add version-pinned prerequisites and repository validation.
-- [ ] Create the local kind recovery environment.
+- [x] Create the local kind recovery environment.
 - [ ] Deploy MinIO as the backup repository.
 - [ ] Install and configure Velero.
 - [ ] Add a stateful reference workload and deterministic business data.
