@@ -52,5 +52,13 @@ if ! grep -R -F "${MINIO_CLIENT_IMAGE}" "${REPOSITORY_ROOT}/kubernetes/minio" >/
   echo "MinIO bucket job does not use the pinned MINIO_CLIENT_IMAGE." >&2
   exit 1
 fi
+if [[ "${VELERO_IMAGE}" != *"${VELERO_VERSION}@sha256:"* ]]; then
+  echo "VELERO_IMAGE must bind VELERO_VERSION to a sha256 digest." >&2
+  exit 1
+fi
+if [[ ! "${VELERO_AWS_PLUGIN_IMAGE}" =~ @sha256:[0-9a-f]{64}$ ]]; then
+  echo "VELERO_AWS_PLUGIN_IMAGE must be digest-qualified." >&2
+  exit 1
+fi
 
 echo "Repository validation passed."

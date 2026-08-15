@@ -19,6 +19,7 @@ reliability, and cloud-native communities.
 [Prerequisites](#prerequisites) ·
 [Local Recovery Environment](#local-recovery-environment) ·
 [Backup Repository](#backup-repository) ·
+[Velero Control Plane](#velero-control-plane) ·
 [Design Principles](#design-principles) ·
 [Delivery Roadmap](#delivery-roadmap) ·
 [Contributing](#contributing)
@@ -154,6 +155,36 @@ To use the MinIO web console, run the following command and open
 ./scripts/forward-minio-console.sh
 ```
 
+## Velero Control Plane
+
+Install Velero and connect it to the private, versioned MinIO bucket:
+
+```bash
+./scripts/install-velero.sh
+```
+
+The installer downloads the pinned Velero CLI into ignored `.tools/`, verifies
+its published SHA-256 checksum, and deploys digest-qualified controller and AWS
+object-store plugin images. The node agent is enabled so future milestones can
+protect persistent volume data through filesystem backups.
+
+Confirm that the controller, node agent, and backup storage location are ready:
+
+```bash
+./scripts/velero-status.sh
+```
+
+Run any Velero CLI command against the lab's pinned cluster context through the
+project wrapper:
+
+```bash
+./scripts/velero.sh backup-location get
+```
+
+The `velero` namespace permits privileged workloads because the node agent must
+access the kind node's host filesystem. That exception is isolated to Velero;
+the MinIO namespace continues to enforce the restricted Pod Security profile.
+
 ## Design Principles
 
 - Recovery objectives are explicit, version-controlled, and owned.
@@ -193,7 +224,7 @@ To use the MinIO web console, run the following command and open
 - [x] Add version-pinned prerequisites and repository validation.
 - [x] Create the local kind recovery environment.
 - [x] Deploy MinIO as the backup repository.
-- [ ] Install and configure Velero.
+- [x] Install and configure Velero.
 - [ ] Add a stateful reference workload and deterministic business data.
 - [ ] Define service-tier, ownership, RTO, and RPO metadata.
 - [ ] Automate backup creation and evidence collection.

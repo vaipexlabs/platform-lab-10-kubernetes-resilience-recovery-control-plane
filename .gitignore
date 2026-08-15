@@ -28,6 +28,7 @@ tmp/
 .kube/
 kubeconfig*
 .kind/
+.tools/
 
 # Backup data and tool caches
 backups/
