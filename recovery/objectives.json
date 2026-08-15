@@ -1,0 +1,10 @@
+{
+  "service": "recovery-demo",
+  "owner": "vaipex-platform-community",
+  "service_tier": "tier-1",
+  "criticality": "business-critical",
+  "target_rto_seconds": 600,
+  "target_rpo_seconds": 600,
+  "integrity_marker": "vaipex-recovery-contract-v1",
+  "seed_data_sha256": "fba22b27f7687ffed09a6bf16cf13e034b61df79e13a351a845bf56e66cf0d8f"
+}

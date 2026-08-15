@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: recovery-demo-data
+  namespace: vaipex-recovery-demo
+  labels:
+    app.kubernetes.io/name: recovery-demo
+    app.kubernetes.io/part-of: vaipex-resilience-recovery
+spec:
+  storageClassName: vaipex-local
+  volumeName: recovery-demo-data
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

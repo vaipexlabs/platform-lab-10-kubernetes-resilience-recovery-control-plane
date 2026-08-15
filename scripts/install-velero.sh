@@ -32,14 +32,37 @@ kubectl --context "${KUBE_CONTEXT}" apply \
   -f "${REPOSITORY_ROOT}/kubernetes/velero/namespace.yaml"
 
 credentials_file="$(mktemp)"
+crd_manifest="$(mktemp)"
 rendered_manifest="$(mktemp)"
 pinned_manifest="$(mktemp)"
-trap 'rm -f "${credentials_file}" "${rendered_manifest}" "${pinned_manifest}"' EXIT
+trap 'rm -f "${credentials_file}" "${crd_manifest}" "${rendered_manifest}" "${pinned_manifest}"' EXIT
 chmod 600 "${credentials_file}"
 printf '[default]\naws_access_key_id=%s\naws_secret_access_key=%s\n' \
   "${MINIO_ROOT_USER}" "${MINIO_ROOT_PASSWORD}" >"${credentials_file}"
 
 plugin_tag_image="${VELERO_AWS_PLUGIN_IMAGE%@sha256:*}"
+
+"${REPOSITORY_ROOT}/.tools/velero" install \
+  --crds-only \
+  --dry-run \
+  --output yaml >"${crd_manifest}"
+kubectl --context "${KUBE_CONTEXT}" apply -f "${crd_manifest}"
+kubectl --context "${KUBE_CONTEXT}" wait \
+  --for=condition=Established \
+  --timeout=60s \
+  customresourcedefinition/backuprepositories.velero.io \
+  customresourcedefinition/backups.velero.io \
+  customresourcedefinition/backupstoragelocations.velero.io \
+  customresourcedefinition/deletebackuprequests.velero.io \
+  customresourcedefinition/downloadrequests.velero.io \
+  customresourcedefinition/podvolumebackups.velero.io \
+  customresourcedefinition/podvolumerestores.velero.io \
+  customresourcedefinition/restores.velero.io \
+  customresourcedefinition/schedules.velero.io \
+  customresourcedefinition/serverstatusrequests.velero.io \
+  customresourcedefinition/volumesnapshotlocations.velero.io \
+  customresourcedefinition/datadownloads.velero.io \
+  customresourcedefinition/datauploads.velero.io
 
 "${REPOSITORY_ROOT}/.tools/velero" install \
   --kubecontext "${KUBE_CONTEXT}" \

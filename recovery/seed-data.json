@@ -1,0 +1,27 @@
+{
+  "schema_version": "1",
+  "integrity_marker": "vaipex-recovery-contract-v1",
+  "orders": [
+    {
+      "id": "ORD-1001",
+      "customer": "developer-community",
+      "amount": 125.50,
+      "currency": "USD",
+      "status": "paid"
+    },
+    {
+      "id": "ORD-1002",
+      "customer": "platform-team",
+      "amount": 75.25,
+      "currency": "USD",
+      "status": "processing"
+    },
+    {
+      "id": "ORD-1003",
+      "customer": "sre-team",
+      "amount": 210.00,
+      "currency": "USD",
+      "status": "fulfilled"
+    }
+  ]
+}

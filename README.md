@@ -1,8 +1,9 @@
 # Vaipex Kubernetes Resilience & Recovery Control Plane
 
-An open reference implementation for defining recovery objectives, protecting
-Kubernetes workloads, and proving that services and data can be restored after
-failure.
+An open reference implementation that turns Kubernetes backup and recovery into
+an executable service contract. It protects a real stateful workload, simulates
+bounded loss, restores service and data, validates integrity, and proves whether
+declared recovery objectives were achieved.
 
 Developed by **Vaipex Labs** for the developer, platform engineering, site
 reliability, and cloud-native communities.
@@ -12,233 +13,209 @@ reliability, and cloud-native communities.
 ![Recovery](https://img.shields.io/badge/Recovery-RTO%20%7C%20RPO-16A085)
 ![License](https://img.shields.io/badge/License-Apache%202.0-blue)
 
-[Project at a Glance](#project-at-a-glance) ·
-[Why This Project Exists](#why-this-project-exists) ·
+[What You Can Demonstrate](#what-you-can-demonstrate) ·
+[Tools](#tools) ·
 [How It Works](#how-it-works) ·
-[Control Architecture](#control-architecture) ·
-[Prerequisites](#prerequisites) ·
-[Local Recovery Environment](#local-recovery-environment) ·
-[Backup Repository](#backup-repository) ·
-[Velero Control Plane](#velero-control-plane) ·
-[Design Principles](#design-principles) ·
-[Delivery Roadmap](#delivery-roadmap) ·
-[Contributing](#contributing)
+[Architecture](#architecture) ·
+[Quick Start](#quick-start) ·
+[Two-Minute Recovery Demo](#two-minute-recovery-demo) ·
+[Recovery Evidence](#recovery-evidence) ·
+[Operate and Extend](#operate-and-extend)
 
-## Project at a Glance
+## What You Can Demonstrate
 
-| Area | Capability |
+- Recovery objectives expressed as a version-controlled service contract.
+- A stateful Kubernetes service with deterministic, checksum-protected data.
+- S3-compatible, versioned backup storage isolated from the protected workload.
+- Velero resource backup plus node-agent filesystem protection for PVC data.
+- A bounded destructive test that deletes the complete application namespace.
+- Automated restoration of Kubernetes resources, service health, and data.
+- Integrity validation across HTTP behavior, JSON structure, marker, and SHA-256.
+- Measured RTO and RPO compared with declared targets.
+- A fail-closed control that rejects an unavailable or incomplete backup.
+- Machine-readable recovery evidence suitable for governance and improvement.
+
+## Tools
+
+| Tool | Role |
 | --- | --- |
-| Recovery objectives | Define service ownership, criticality, target RTO, and target RPO |
-| Workload protection | Back up Kubernetes resources and persistent application data |
-| Recovery repository | Store portable backups in an S3-compatible object store |
-| Failure simulation | Exercise recovery by deleting a protected namespace |
-| Restore automation | Recreate resources and data through a repeatable recovery workflow |
-| Recovery assurance | Verify service availability, data integrity, and objective attainment |
-| Evidence | Produce a machine-readable record of each recovery decision |
-| Developer experience | Provide an automated local demonstration, status output, and cleanup |
+| [kind](https://kind.sigs.k8s.io/) | Reproducible local Kubernetes environment |
+| [Kubernetes](https://kubernetes.io/) | Workload orchestration and recovery target |
+| [MinIO](https://min.io/) | Local S3-compatible, versioned backup repository |
+| [Velero](https://velero.io/) | Kubernetes resource backup and restore controller |
+| Velero node agent / Kopia | Persistent-volume filesystem data protection |
+| `jq` | Recovery contract evaluation and JSON evidence generation |
+| GitHub Actions | Continuous repository and policy validation |
 
-## Why This Project Exists
-
-A successful backup job does not prove that a service can be recovered. Teams
-also need to know whether the backup contains the required resources and data,
-whether the restore procedure works, how long recovery actually takes, and
-whether the recovered state satisfies the business recovery point.
-
-This project treats recovery as a platform capability rather than a collection
-of manual commands. It turns recovery objectives into an executable contract
-and produces evidence by repeatedly restoring and validating a real stateful
-workload.
+All runtime images and the kind node are digest-pinned. The Velero CLI is
+downloaded at a pinned version and checked against its published SHA-256 value.
 
 ## How It Works
 
 ![Vaipex Kubernetes Resilience and Recovery Control Plane flow](docs/images/vaipex-resilience-recovery-flow.svg)
 
-The intended operating model is:
+The control loop is simple:
 
-> Define the recovery objective, protect the workload, simulate loss, restore
-> service and data, and measure the result instead of assuming recoverability.
+> Define the objective, protect service and data, simulate loss, restore from an
+> eligible backup, validate integrity, and compare measured recovery with the
+> contract.
 
-## Control Architecture
+## Architecture
 
 ![Vaipex Kubernetes Resilience and Recovery Control Plane architecture](docs/images/vaipex-resilience-recovery-architecture.svg)
 
-| Component | Responsibility |
+MinIO and Velero run outside the protected `vaipex-recovery-demo` namespace.
+Deleting that namespace therefore removes the application and its PVC while
+preserving the recovery control plane and backup repository.
+
+| Boundary | Responsibility |
 | --- | --- |
-| kind | Provide a reproducible local Kubernetes recovery environment |
-| Reference workload | Supply stateful application resources and data to protect |
-| Velero | Coordinate Kubernetes backup and restore operations |
-| MinIO | Provide a local S3-compatible backup repository |
-| Recovery automation | Execute backup, disruption, restoration, and validation workflows |
-| Evidence contract | Compare actual recovery results with declared RTO and RPO objectives |
+| Recovery contract | Ownership, tier, RTO, RPO, integrity marker, and expected checksum |
+| Reference service | Serve deterministic order data from an explicit local persistent volume |
+| MinIO | Retain versioned backup objects in the private `velero` bucket |
+| Velero | Capture and restore Kubernetes resources and namespace metadata |
+| Node agent | Move persistent filesystem data into and out of backup storage |
+| Recovery automation | Reject invalid input, execute disruption, restore, validate, and measure |
 
-## Prerequisites
+## Quick Start
 
-The local environment is deliberately versioned so recovery behavior can be
-reproduced instead of depending on an unknown cluster configuration.
+### Prerequisites
 
-Install the required commands on macOS:
+On macOS:
 
 ```bash
 brew install kind kubectl jq
 ```
 
-Docker Desktop must also be installed and running. This project currently pins:
+Docker Desktop must be installed and running. The repository currently pins
+kind `v0.32.0` and Kubernetes `v1.36.1`; `./scripts/preflight.sh` verifies the
+local contract before creating anything.
 
-| Dependency | Version |
+### Start the complete lab
+
+```bash
+git clone https://github.com/vaipexlabs/platform-lab-10-kubernetes-resilience-recovery-control-plane.git
+cd platform-lab-10-kubernetes-resilience-recovery-control-plane
+cp .env.example .env
+```
+
+Replace `MINIO_ROOT_PASSWORD` in `.env` with a local value of at least 12
+characters, then run:
+
+```bash
+./scripts/start.sh
+```
+
+The first run downloads container images and may take several minutes. Later
+runs reuse the named cluster and reconcile the declared components.
+
+## Two-Minute Recovery Demo
+
+Once `start.sh` reports that the lab is ready, run:
+
+```bash
+./scripts/two-minute-demo.sh
+```
+
+The demonstration performs four visible control-plane decisions:
+
+1. Validate repository pins, MinIO, Velero, the workload, and the data checksum.
+2. Attempt a restore from an unavailable backup and prove it is rejected.
+3. Back up the namespace and PVC, delete the namespace and local volume, restore them, and validate the recovered service.
+4. Print JSON evidence showing actual RTO and RPO against their targets.
+
+The exercise itself is designed to complete in roughly two minutes on a warm
+local environment. Duration varies with Docker and host performance.
+
+## Recovery Contract
+
+[`recovery/objectives.json`](recovery/objectives.json) declares:
+
+| Attribute | Value |
 | --- | --- |
-| kind | `v0.32.0` |
-| Kubernetes node | `v1.36.1` |
-| kind node image | Digest-qualified in `versions.env` |
+| Service | `recovery-demo` |
+| Owner | `vaipex-platform-community` |
+| Tier | `tier-1` |
+| Target RTO | 600 seconds |
+| Target RPO | 600 seconds |
+| Protected data | Three deterministic order records plus a recovery-point timestamp |
 
-Validate repository structure without creating a cluster:
+The static order dataset is protected by an expected SHA-256 checksum. A
+separate timestamp written immediately before protection represents the latest
+recoverable business point and drives the measured RPO.
 
-```bash
-./scripts/validate-repository.sh
+## Recovery Evidence
+
+Generated evidence is written to ignored `artifacts/recovery/` files:
+
+```json
+{
+  "result": "passed",
+  "backup_name": "vaipex-recovery-20260815061624",
+  "rto": { "target_seconds": 600, "actual_seconds": 264, "met": true },
+  "rpo": { "target_seconds": 600, "actual_seconds": 156, "met": true }
+}
 ```
 
-Validate the complete local workstation before a deployment milestone:
+The example above comes from a validated local run; every execution measures
+fresh values. A completed backup alone is not
+reported as success; the restored service must pass workload health, HTTP,
+structure, marker, checksum, RTO, and RPO checks.
+
+## Useful Commands
 
 ```bash
-./scripts/preflight.sh
-```
-
-All project pins and shared environment names live in `versions.env`. The kind
-topology is declared in `kind/cluster.yaml`.
-
-## Local Recovery Environment
-
-Create the version-pinned kind cluster and wait for its node to become Ready:
-
-```bash
-./scripts/create-cluster.sh
-```
-
-The command is idempotent: if the named cluster already exists, it preserves
-the cluster and reports its current state. Inspect it again at any time:
-
-```bash
+# Inspect each layer
 ./scripts/cluster-status.sh
-```
+./scripts/minio-status.sh
+./scripts/velero-status.sh
+./scripts/validate-workload.sh
 
-Expected evidence includes the `kind-vaipex-resilience-recovery` context, a
-Ready control-plane node, and the `vaipex.io/recovery-lab=true` node label.
+# Create or inspect backups
+./scripts/backup-workload.sh
+./scripts/velero.sh backup get
 
-Delete only this project's local cluster when finished:
+# Open the MinIO console at http://localhost:19001
+./scripts/forward-minio-console.sh
 
-```bash
+# Delete only this project's kind cluster
 ./scripts/delete-cluster.sh
 ```
 
-## Backup Repository
+## Security Boundaries
 
-MinIO provides the lab's local S3-compatible backup repository. Credentials
-remain in an ignored local file and become a Kubernetes Secret during install:
+- Local MinIO credentials live in ignored `.env` and become Kubernetes Secrets.
+- MinIO and the reference service enforce the restricted Pod Security profile.
+- Service-account token mounting is disabled where Kubernetes API access is unnecessary.
+- Velero's node-agent namespace permits privileged workloads because kind volume protection requires host filesystem access.
+- Restore automation accepts only an existing Velero backup in `Completed` phase.
+- This lab uses single-node local infrastructure and is not a production disaster-recovery topology.
 
-```bash
-cp .env.example .env
-# Replace MINIO_ROOT_PASSWORD in .env with a local value of at least 12 characters.
-./scripts/install-minio.sh
+## Operate and Extend
+
+See the [operations guide](docs/operations.md) for inspection commands,
+troubleshooting, cleanup, security considerations, and production adaptation.
+
+Production adopters should replace local MinIO with durable encrypted object
+storage, introduce immutable retention and credential isolation, use
+database-native recovery where required, schedule exercises, and retain evidence
+in an auditable system.
+
+## Repository Structure
+
+```text
+docs/                 Architecture, flow, and operations guidance
+kind/                 Version-pinned local cluster topology
+kubernetes/           MinIO, Velero namespace, and stateful workload resources
+recovery/             Service objectives and deterministic protected data
+scripts/              Setup, backup, disruption, restore, validation, and cleanup
+.github/workflows/    Continuous repository validation
 ```
-
-The installer deploys a restricted non-root StatefulSet, waits for MinIO to
-become healthy, creates the `velero` bucket, and enables bucket versioning.
-Inspect the resulting storage, workload, service, and initialization evidence:
-
-```bash
-./scripts/minio-status.sh
-```
-
-To use the MinIO web console, run the following command and open
-<http://localhost:19001>. Sign in with the credentials from `.env`.
-
-```bash
-./scripts/forward-minio-console.sh
-```
-
-## Velero Control Plane
-
-Install Velero and connect it to the private, versioned MinIO bucket:
-
-```bash
-./scripts/install-velero.sh
-```
-
-The installer downloads the pinned Velero CLI into ignored `.tools/`, verifies
-its published SHA-256 checksum, and deploys digest-qualified controller and AWS
-object-store plugin images. The node agent is enabled so future milestones can
-protect persistent volume data through filesystem backups.
-
-Confirm that the controller, node agent, and backup storage location are ready:
-
-```bash
-./scripts/velero-status.sh
-```
-
-Run any Velero CLI command against the lab's pinned cluster context through the
-project wrapper:
-
-```bash
-./scripts/velero.sh backup-location get
-```
-
-The `velero` namespace permits privileged workloads because the node agent must
-access the kind node's host filesystem. That exception is isolated to Velero;
-the MinIO namespace continues to enforce the restricted Pod Security profile.
-
-## Design Principles
-
-- Recovery objectives are explicit, version-controlled, and owned.
-- A completed backup is an input to recovery assurance, not its conclusion.
-- Recovery is tested with destructive but bounded failure scenarios.
-- Restored data is validated for integrity, not merely existence.
-- RTO and RPO are measured from observable timestamps.
-- Every recovery attempt produces human-readable and machine-readable evidence.
-- Local demonstrations remain safe, reproducible, and easy to clean up.
-- Production adopters can replace tools without changing the recovery contract.
-
-## Project Boundaries
-
-### In scope
-
-- A stateful Kubernetes reference workload.
-- Local backup storage using MinIO.
-- Velero resource and persistent-data backup and restore.
-- Namespace-loss simulation.
-- Recovery-time and recovery-point measurement.
-- Data-integrity and workload-health validation.
-- Successful and rejected recovery demonstrations.
-- CI validation, operational guidance, and explicit cleanup.
-
-### Out of scope
-
-- A production multi-region disaster-recovery topology.
-- Cloud-provider-specific storage replication.
-- Database-native point-in-time recovery engines.
-- Enterprise backup retention, legal hold, or archival policy.
-- A universal RTO/RPO model for every service tier.
-
-## Delivery Roadmap
-
-- [x] Define the problem, users, recovery model, boundaries, and control architecture.
-- [x] Establish the repository license and ignore policy.
-- [x] Add version-pinned prerequisites and repository validation.
-- [x] Create the local kind recovery environment.
-- [x] Deploy MinIO as the backup repository.
-- [x] Install and configure Velero.
-- [ ] Add a stateful reference workload and deterministic business data.
-- [ ] Define service-tier, ownership, RTO, and RPO metadata.
-- [ ] Automate backup creation and evidence collection.
-- [ ] Simulate namespace loss and restore the workload.
-- [ ] Verify resource health and recovered data integrity.
-- [ ] Measure actual RTO and RPO against declared objectives.
-- [ ] Demonstrate successful recovery and a rejected invalid backup.
-- [ ] Add CI validation, a two-minute demonstration, operational guidance, and cleanup.
-- [ ] Replace the delivery roadmap with a polished community-facing README.
 
 ## Contributing
 
-Community contributions will be welcome as the reference implementation takes
-shape. Please keep changes aligned with the project boundaries and recovery
-contract.
+Community contributions are welcome. Keep changes aligned with the recovery
+contract, fail-closed controls, portable evidence model, and explicit local
+cleanup boundary.
 
 Licensed under the [Apache License 2.0](LICENSE).

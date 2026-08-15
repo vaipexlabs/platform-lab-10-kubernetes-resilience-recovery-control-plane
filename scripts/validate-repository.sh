@@ -15,7 +15,8 @@ bash -n "${REPOSITORY_ROOT}"/scripts/*.sh
 
 echo "2/4 Lint shell scripts when ShellCheck is available"
 if command -v shellcheck >/dev/null 2>&1; then
-  shellcheck --external-sources "${REPOSITORY_ROOT}"/scripts/*.sh
+  shellcheck --external-sources --source-path=SCRIPTDIR \
+    "${REPOSITORY_ROOT}"/scripts/*.sh
 else
   echo "ShellCheck not installed; Bash syntax validation completed."
 fi
@@ -28,6 +29,12 @@ ruby -e '
   files.each do |file|
     YAML.load_stream(File.read(file))
     puts "Parsed YAML: #{file}"
+  end
+'
+ruby -rjson -e '
+  Dir["recovery/*.json"].sort.each do |file|
+    JSON.parse(File.read(file))
+    puts "Parsed JSON: #{file}"
   end
 '
 
@@ -60,5 +67,21 @@ if [[ ! "${VELERO_AWS_PLUGIN_IMAGE}" =~ @sha256:[0-9a-f]{64}$ ]]; then
   echo "VELERO_AWS_PLUGIN_IMAGE must be digest-qualified." >&2
   exit 1
 fi
+if ! grep -R -F "${WORKLOAD_IMAGE}" "${REPOSITORY_ROOT}/kubernetes/workload" >/dev/null; then
+  echo "Reference workload does not use the pinned WORKLOAD_IMAGE." >&2
+  exit 1
+fi
+expected_seed_checksum="$(jq -r '.seed_data_sha256' "${REPOSITORY_ROOT}/recovery/objectives.json")"
+actual_seed_checksum="$(shasum -a 256 "${REPOSITORY_ROOT}/recovery/seed-data.json" | awk '{print $1}')"
+if [[ "${actual_seed_checksum}" != "${expected_seed_checksum}" ]]; then
+  echo "Seed data does not match the declared integrity checksum." >&2
+  exit 1
+fi
+for script in "${REPOSITORY_ROOT}"/scripts/*.sh; do
+  if [[ ! -x "${script}" ]]; then
+    echo "Script is not executable: ${script}" >&2
+    exit 1
+  fi
+done
 
 echo "Repository validation passed."
